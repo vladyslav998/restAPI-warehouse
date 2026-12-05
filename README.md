@@ -146,7 +146,7 @@ git remote add origin https://github.com/<your-account>/<your-repository>.git
 git push -u origin main
 ```
 
-У локальній історії вже є окремі коміти за шарами реалізації. Перед публікацією за потреби зміни автора комітів на власні дані через `git config user.name` та `git config user.email`.
+У локальній історії вже є окремі коміти за шарами реалізації. Поточні коміти створені під нейтральним автором `Project Author <project-author@example.com>`. `git config user.name` та `git config user.email` змінюють автора лише для нових комітів; щоб прив'язати вже створену історію до власного акаунта, її потрібно переписати до публікації (наприклад, через interactive rebase).
 
 ## Архітектура
 

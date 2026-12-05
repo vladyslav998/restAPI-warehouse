@@ -108,17 +108,19 @@ public sealed class ItemsController(ISender sender, IItemQueries queries) : Cont
 
     [HttpPost("{id:guid}/images")]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(5 * 1024 * 1024)]
+    [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult<ItemAttachmentDto>> UploadImage(
         Guid id,
         [FromForm(Name = "file")] IFormFile file,
         CancellationToken cancellationToken)
     {
         await using var stream = file.OpenReadStream();
-        var extension = Path.GetExtension(Path.GetFileName(file.FileName));
+        // Normalize both slash styles before extracting the client-supplied name.
+        var originalName = Path.GetFileName(file.FileName.Replace('\\', '/'));
+        var extension = Path.GetExtension(originalName);
         var command = new UploadItemImageCommand(
             id,
-            file.FileName,
+            originalName,
             extension,
             file.Length,
             stream);
