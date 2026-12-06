@@ -25,6 +25,6 @@ public sealed class ValidationBehaviour<TRequest, TResponse>(
             throw new ValidationException(failures);
         }
 
-        return await next(cancellationToken);
+        return await next();
     }
 }

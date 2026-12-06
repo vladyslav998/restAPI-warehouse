@@ -26,10 +26,11 @@ public sealed class WarehousesController(
     {
         if (id == Guid.Empty)
         {
-            return ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["id"] = ["The id must not be an empty GUID."]
-            });
+            ModelState.AddModelError(
+                "id",
+                "The id must not be an empty GUID.");
+
+            return ValidationProblem(ModelState);
         }
 
         var result = await queries.GetByIdAsync(new WarehouseId(id), cancellationToken);

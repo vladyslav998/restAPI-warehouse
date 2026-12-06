@@ -51,6 +51,17 @@ public sealed class WarehouseApiTests(IntegrationTestWebFactory factory) : BaseI
     }
 
     [Fact]
+    public async Task CreateWarehouse_WithInvalidInput_ShouldReturnValidationProblem()
+    {
+        var response = await Client.PostAsJsonAsync("warehouses", new { Name = "", Address = "" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        problem.Should().NotBeNull();
+        problem!.Errors.Keys.Should().Contain(new[] { "Name", "Address" });
+    }
+
+    [Fact]
     public async Task GetWarehouse_ShouldReturnData_AndUnknownWarehouseShouldReturn404()
     {
         var id = await SeedWarehouseAsync("Warehouse A");
@@ -62,6 +73,31 @@ public sealed class WarehouseApiTests(IntegrationTestWebFactory factory) : BaseI
 
         var missing = await Client.GetAsync($"warehouses/{Guid.NewGuid()}");
         missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task GetWarehouse_WithEmptyId_ShouldReturnValidationProblem()
+    {
+        var response = await Client.GetAsync($"warehouses/{Guid.Empty}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        problem.Should().NotBeNull();
+        problem!.Errors.Should().ContainKey("id");
+    }
+
+    [Fact]
+    public async Task ListWarehouses_ShouldReturnPersistedWarehouses()
+    {
+        await SeedWarehouseAsync("Warehouse list A");
+        await SeedWarehouseAsync("Warehouse list B");
+
+        var response = await Client.GetAsync("warehouses");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var warehouses = await response.Content.ReadFromJsonAsync<List<WarehouseDto>>();
+        warehouses.Should().HaveCount(2);
+        warehouses!.Select(x => x.Name).Should().BeInAscendingOrder();
     }
 
     [Fact]
@@ -117,6 +153,20 @@ public sealed class WarehouseApiTests(IntegrationTestWebFactory factory) : BaseI
 
         var missing = await Client.GetAsync($"categories/{Guid.NewGuid()}");
         missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task ListCategories_ShouldReturnPersistedCategories()
+    {
+        await SeedCategoryAsync("Category list A");
+        await SeedCategoryAsync("Category list B");
+
+        var response = await Client.GetAsync("categories");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var categories = await response.Content.ReadFromJsonAsync<List<CategoryDto>>();
+        categories.Should().HaveCount(2);
+        categories!.Select(x => x.Name).Should().BeInAscendingOrder();
     }
 
     [Fact]
@@ -235,6 +285,17 @@ public sealed class WarehouseApiTests(IntegrationTestWebFactory factory) : BaseI
     }
 
     [Fact]
+    public async Task ListItems_WithEmptyWarehouseId_ShouldReturnValidationProblem()
+    {
+        var response = await Client.GetAsync($"items?warehouseId={Guid.Empty}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        problem.Should().NotBeNull();
+        problem!.Errors.Should().ContainKey("warehouseId");
+    }
+
+    [Fact]
     public async Task UpdateItem_ShouldUpdateFieldsAndResyncCategoryLinks()
     {
         var warehouseId = await SeedWarehouseAsync();
@@ -266,6 +327,24 @@ public sealed class WarehouseApiTests(IntegrationTestWebFactory factory) : BaseI
         saved.ItemCategories.Should().Contain(x => x.CategoryId == new CategoryId(retainedCategoryId));
         saved.ItemCategories.Should().Contain(x => x.CategoryId == new CategoryId(secondCategoryId));
         saved.ItemCategories.Should().NotContain(x => x.CategoryId == new CategoryId(firstCategoryId));
+    }
+
+    [Fact]
+    public async Task UpdateItemById_ShouldUpdateItem()
+    {
+        var warehouseId = await SeedWarehouseAsync();
+        var categoryId = await SeedCategoryAsync();
+        var seeded = await SeedItemAsync(warehouseId, [categoryId]);
+
+        var response = await Client.PutAsJsonAsync($"items/{seeded.Id.Value}", new UpdateItemByIdRequest(
+            "Updated by route", "Updated through the route endpoint", [categoryId], 7, null));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Context.ChangeTracker.Clear();
+        var saved = await Context.Items.SingleAsync(x => x.Id == seeded.Id);
+        saved.Title.Should().Be("Updated by route");
+        saved.Quantity.Should().Be(7);
+        saved.UpdatedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -313,6 +392,19 @@ public sealed class WarehouseApiTests(IntegrationTestWebFactory factory) : BaseI
     }
 
     [Fact]
+    public async Task UpdateItem_WithEmptyId_ShouldReturnValidationProblem()
+    {
+        var categoryId = await SeedCategoryAsync();
+        var response = await Client.PutAsJsonAsync("items", new UpdateItemRequest(
+            Guid.Empty, "Updated item", "Description is long enough", [categoryId], 1, null));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        problem.Should().NotBeNull();
+        problem!.Errors.Should().ContainKey("Id");
+    }
+
+    [Fact]
     public async Task DeleteItem_ShouldCascadeDeleteLinksAndAttachments()
     {
         var warehouseId = await SeedWarehouseAsync();
@@ -344,6 +436,19 @@ public sealed class WarehouseApiTests(IntegrationTestWebFactory factory) : BaseI
     }
 
     [Fact]
+    public async Task ItemWriteRoutes_WithEmptyRouteIds_ShouldReturnValidationProblems()
+    {
+        var delete = await Client.DeleteAsync($"items/{Guid.Empty}");
+        delete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        using var form = new MultipartFormDataContent();
+        using var file = new ByteArrayContent([137, 80, 78, 71, 13, 10, 26, 10]);
+        form.Add(file, "file", "image.png");
+        var upload = await Client.PostAsync($"items/{Guid.Empty}/images", form);
+        upload.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task UploadImage_ShouldCreateAttachment_AndUnknownItemShouldReturn404()
     {
         var warehouseId = await SeedWarehouseAsync();
@@ -360,6 +465,24 @@ public sealed class WarehouseApiTests(IntegrationTestWebFactory factory) : BaseI
 
         var unknown = await UploadImageAsync(Guid.NewGuid());
         unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task UploadImage_WithUnsupportedExtension_ShouldReturnValidationProblem()
+    {
+        var warehouseId = await SeedWarehouseAsync();
+        var categoryId = await SeedCategoryAsync();
+        var item = await SeedItemAsync(warehouseId, [categoryId]);
+
+        using var form = new MultipartFormDataContent();
+        using var file = new ByteArrayContent([1, 2, 3]);
+        form.Add(file, "file", "document.txt");
+        var response = await Client.PostAsync($"items/{item.Id.Value}/images", form);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        problem.Should().NotBeNull();
+        problem!.Errors.Should().ContainKey("Extension");
     }
 
     private async Task<Guid> SeedWarehouseAsync(string name = "Main warehouse")

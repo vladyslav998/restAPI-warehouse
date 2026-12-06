@@ -20,10 +20,11 @@ public sealed class ItemsController(ISender sender, IItemQueries queries) : Cont
     {
         if (warehouseId == Guid.Empty)
         {
-            return ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["warehouseId"] = ["The warehouseId must not be an empty GUID."]
-            });
+            ModelState.AddModelError(
+                "warehouseId",
+                "The warehouseId must not be an empty GUID.");
+
+            return ValidationProblem(ModelState);
         }
 
         var items = warehouseId.HasValue
@@ -111,7 +112,7 @@ public sealed class ItemsController(ISender sender, IItemQueries queries) : Cont
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult<ItemAttachmentDto>> UploadImage(
         Guid id,
-        [FromForm(Name = "file")] IFormFile file,
+        IFormFile file,
         CancellationToken cancellationToken)
     {
         await using var stream = file.OpenReadStream();

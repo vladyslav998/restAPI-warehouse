@@ -123,7 +123,7 @@ dotnet restore warehouse-management-api.sln
 dotnet run --project src/Api/Api.csproj
 ```
 
-Міграції EF Core застосовуються автоматично під час старту застосунку. У Development Swagger UI доступний за адресою `https://localhost:7100/swagger` або `http://localhost:5100/swagger`.
+Міграції EF Core застосовуються автоматично під час старту застосунку. У Development Swagger UI доступний за адресою `http://localhost:5100/swagger`.
 
 Рядок підключення та шлях для файлів задаються в `src/Api/appsettings.json`. Для локальної розробки там є тестові значення за замовчуванням; реальні production-секрети в репозиторій додавати не потрібно.
 
